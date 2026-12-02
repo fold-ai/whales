@@ -1,130 +1,58 @@
-// ===== NAV SCROLL =====
-const nav = document.getElementById('nav');
-window.addEventListener('scroll', () => {
-  nav.classList.toggle('scrolled', window.scrollY > 20);
-}, { passive: true });
+const nav = document.querySelector('.site-nav');
+const toggle = nav.querySelector('.menu-toggle');
+const links = nav.querySelector('.nav-links');
+const compact = window.matchMedia('(max-width: 760px)');
 
-// ===== MOBILE MENU =====
-const mobileToggle = document.getElementById('mobileToggle');
-const navLinks = document.getElementById('navLinks');
-
-mobileToggle.addEventListener('click', () => {
-  const isOpen = navLinks.classList.toggle('open');
-  const spans = mobileToggle.querySelectorAll('span');
-  if (isOpen) {
-    spans[0].style.transform = 'translateY(3.5px) rotate(45deg)';
-    spans[1].style.transform = 'translateY(-3.5px) rotate(-45deg)';
-  } else {
-    spans[0].style.transform = '';
-    spans[1].style.transform = '';
-  }
-});
-
-navLinks.querySelectorAll('a').forEach(link => {
-  link.addEventListener('click', () => {
-    navLinks.classList.remove('open');
-    const spans = mobileToggle.querySelectorAll('span');
-    spans[0].style.transform = '';
-    spans[1].style.transform = '';
-  });
-});
-
-// ===== SCROLL REVEAL =====
-const reveals = document.querySelectorAll('.reveal');
-const revealObserver = new IntersectionObserver((entries) => {
-  entries.forEach(entry => {
-    if (entry.isIntersecting) {
-      entry.target.classList.add('visible');
-      revealObserver.unobserve(entry.target);
-    }
-  });
-}, { threshold: 0.1, rootMargin: '0px 0px -50px 0px' });
-reveals.forEach(el => revealObserver.observe(el));
-
-// ===== SMOOTH SCROLL =====
-document.querySelectorAll('a[href^="#"]').forEach(a => {
-  a.addEventListener('click', e => {
-    const href = a.getAttribute('href');
-    if (href === '#' || href.length < 2) return;
-    const target = document.querySelector(href);
-    if (target) {
-      e.preventDefault();
-      target.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }
-  });
-});
-
-// ===== COUNTER ANIMATION =====
-const counters = document.querySelectorAll('.counter');
-const counterObserver = new IntersectionObserver((entries) => {
-  entries.forEach(entry => {
-    if (entry.isIntersecting) {
-      animateCounter(entry.target);
-      counterObserver.unobserve(entry.target);
-    }
-  });
-}, { threshold: 0.6 });
-
-function animateCounter(el) {
-  const target = parseInt(el.dataset.target, 10);
-  const duration = 1800;
-  const start = performance.now();
-  function tick(now) {
-    const progress = Math.min((now - start) / duration, 1);
-    const eased = 1 - Math.pow(1 - progress, 3);
-    el.textContent = Math.round(eased * target).toLocaleString();
-    if (progress < 1) requestAnimationFrame(tick);
-  }
-  requestAnimationFrame(tick);
+function setMenu(open) {
+  toggle.setAttribute('aria-expanded', String(open));
 }
-counters.forEach(c => counterObserver.observe(c));
 
-// ===== SERVICE CARD MOUSE GLOW =====
-document.querySelectorAll('.service-card').forEach(card => {
-  card.addEventListener('mousemove', e => {
-    const rect = card.getBoundingClientRect();
-    const x = ((e.clientX - rect.left) / rect.width) * 100;
-    const y = ((e.clientY - rect.top) / rect.height) * 100;
-    card.style.setProperty('--mx', x + '%');
-    card.style.setProperty('--my', y + '%');
-  });
-  card.addEventListener('mouseleave', () => {
-    card.style.setProperty('--mx', '50%');
-    card.style.setProperty('--my', '0%');
-  });
+nav.classList.add('has-menu');
+
+toggle.addEventListener('click', () => {
+  setMenu(toggle.getAttribute('aria-expanded') === 'false');
 });
 
-// ===== IMAGE FALLBACKS =====
-document.querySelectorAll('.team-avatar img').forEach(img => {
-  const handler = function () {
-    this.style.display = 'none';
-    const fallback = this.nextElementSibling;
-    if (fallback && fallback.classList.contains('avatar-fallback')) {
-      fallback.style.display = 'flex';
+links.addEventListener('click', event => {
+  if (event.target.closest('a') && compact.matches) {
+    setMenu(false);
+  }
+});
+
+document.addEventListener('click', event => {
+  if (!nav.contains(event.target)) setMenu(false);
+});
+
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && toggle.getAttribute('aria-expanded') === 'true') {
+    setMenu(false);
+    toggle.focus();
+  }
+});
+
+compact.addEventListener('change', () => setMenu(false));
+
+const motion = window.matchMedia('(prefers-reduced-motion: no-preference)');
+
+if (motion.matches && 'IntersectionObserver' in window) {
+  const observer = new IntersectionObserver(entries => {
+    for (const entry of entries) {
+      if (entry.isIntersecting) {
+        entry.target.classList.add('is-visible');
+        observer.unobserve(entry.target);
+      }
     }
-  };
-  img.addEventListener('error', handler);
-  if (img.complete && img.naturalWidth === 0) handler.call(img);
-});
+  }, { threshold: 0.12 });
 
-document.querySelectorAll('.work-card img').forEach(img => {
-  img.addEventListener('error', function () {
-    this.style.display = 'none';
-    this.parentElement.style.background =
-      'linear-gradient(135deg, #1a3a78, #0a1a3a)';
-  });
-});
+  for (const element of document.querySelectorAll('[data-reveal]')) {
+    if (element.getBoundingClientRect().top < window.innerHeight) continue;
+    element.classList.add('will-reveal');
+    observer.observe(element);
+  }
+}
 
-// ===== PARALLAX ON HERO BACKGROUND LOGO =====
-const bgLogo = document.querySelector('.hero-bg-logo');
-if (bgLogo && window.matchMedia('(min-width: 720px)').matches) {
-  let rafId = null;
-  window.addEventListener('scroll', () => {
-    if (rafId) return;
-    rafId = requestAnimationFrame(() => {
-      const y = window.scrollY * 0.15;
-      bgLogo.style.transform = `translate(-50%, calc(-50% + ${y}px))`;
-      rafId = null;
-    });
-  }, { passive: true });
+for (const image of document.querySelectorAll('.team-avatar img')) {
+  const showInitials = () => { image.hidden = true; };
+  image.addEventListener('error', showInitials);
+  if (image.complete && image.naturalWidth === 0) showInitials();
 }
